@@ -1,18 +1,21 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Ember Vale — The Courier's Road: the hand-in program (Node 22, standard library only).
+//
+// The game: a top-down canvas open-world browser game. You play a courier who travels on foot or by
+// horse cart through Ember Vale — Stonebridge Town, Mirror Lake and its plank bridge, the Pinewood
+// forest shrine, the Ruined Tower, Mt Cinder, Hobb's Farms and the Ember Lighthouse — gathering three
+// Ember Shards to relight the lighthouse. It lives in game/ as plain static files a desktop browser
+// loads offline (game/index.html and its ES modules, no library and no network request).
+//
+// The hand-in: this program copies game/ and screenshots/ (the first by name is the cover) from beside
+// this file to /output, writes /output/dossier.json — the summary the judge reads — with the vendored
+// make.fun library (vendor/makefun-game.ts), then checks the dossier exists and logs its size. Each
+// stage is logged to stdout; refusals go to stderr with exit code 1.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,10 +25,19 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+const log = (msg: string): void => console.log(`[ember-vale hand-in] ${msg}`);
+
+log(`Ember Vale — The Courier's Road: handing in to ${out}`);
 mkdirSync(out, { recursive: true });
+log(`copying game/ to ${join(out, 'game')}`);
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+if (existsSync(join(here, 'screenshots'))) {
+  log(`copying screenshots/ to ${join(out, 'screenshots')}`);
+  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+} else {
+  log('no screenshots/ beside main.ts; leaving an empty screenshots/ in the output');
+}
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
@@ -38,11 +50,19 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+const dossierPath = join(out, 'dossier.json');
 try {
+  log(`writing ${dossierPath}`);
   writeFileSync(
-    join(out, 'dossier.json'),
+    dossierPath,
     buildDossier(out, caps),
   );
+  if (existsSync(dossierPath)) {
+    log(`done: ${dossierPath} exists, ${statSync(dossierPath).size.toLocaleString('en-US')} bytes`);
+  } else {
+    console.error(`[ember-vale hand-in] ${dossierPath} is missing after writing it`);
+    process.exitCode = 1;
+  }
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
