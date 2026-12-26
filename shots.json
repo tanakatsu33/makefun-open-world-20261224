@@ -1,0 +1,6 @@
+[
+  { "name": "1-start.jpg", "query": "?shot=town" },
+  { "name": "2-play.jpg", "query": "?shot=map" },
+  { "name": "3-end.jpg", "query": "?shot=bridge" },
+  { "name": "4-quest.jpg", "query": "?shot=lit" }
+]
